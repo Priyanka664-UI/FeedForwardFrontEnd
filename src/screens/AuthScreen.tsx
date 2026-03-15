@@ -168,7 +168,7 @@ export function AuthScreen({ initialMode = 'signup', onBack, onSuccess }: Props)
           <View style={styles.dividerLine} />
         </View>
 
-        <TouchableOpacity style={styles.googleBtn} onPress={() => promptAsync()} disabled={!request || loading}>
+        <TouchableOpacity style={styles.googleBtn} onPress={() => promptAsync({ useProxy: true })} disabled={!request || loading}>
           <Text style={styles.googleText}>🔵 Continue with Google</Text>
         </TouchableOpacity>
 

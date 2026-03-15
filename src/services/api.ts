@@ -1,8 +1,8 @@
 // Android Emulator
-const BASE_URL = 'http://10.0.2.2:8080/api'
+//const BASE_URL = 'http://10.40.52.47:8081/api'
 
 // Physical Device — replace with your machine's local IP (e.g. 192.168.1.x)
-// const BASE_URL = 'http://192.168.1.x:8080/api'
+const BASE_URL = 'http://10.40.52.47:8081/api'
 
 export interface UserProfile {
   userId: number
