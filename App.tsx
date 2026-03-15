@@ -1,6 +1,7 @@
-import React, { useState, useCallback } from 'react'
+import React, { useState, useCallback, useEffect } from 'react'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { StatusBar } from 'expo-status-bar'
+import AsyncStorage from '@react-native-async-storage/async-storage'
 
 import { SplashScreen } from './src/screens/SplashScreen'
 import { OnboardingScreen } from './src/screens/OnboardingScreen'
@@ -13,7 +14,9 @@ import { MyClaimsScreen } from './src/screens/MyClaimsScreen'
 import { NotificationsScreen } from './src/screens/NotificationsScreen'
 import { ProfileScreen } from './src/screens/ProfileScreen'
 import { ClaimConfirmationScreen } from './src/screens/ClaimConfirmationScreen'
-import { UserProfile } from './src/services/api'
+import { UserProfile, getToken, clearToken } from './src/services/api'
+
+const USER_KEY = 'current_user'
 
 type Screen =
   | 'splash' | 'onboarding' | 'auth' | 'home' | 'donor-home'
@@ -28,6 +31,30 @@ export default function App() {
   const [userRole, setUserRole] = useState<UserRole>('ngo')
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null)
 
+  // Auto-login: check stored token + user on app start
+  useEffect(() => {
+    checkStoredSession()
+  }, [])
+
+  const checkStoredSession = async () => {
+    try {
+      const [token, userJson] = await Promise.all([
+        getToken(),
+        AsyncStorage.getItem(USER_KEY),
+      ])
+      if (token && userJson) {
+        const user: UserProfile = JSON.parse(userJson)
+        setCurrentUser(user)
+        const role = user.role.toLowerCase() as UserRole
+        setUserRole(role)
+        setScreen(role === 'donor' ? 'donor-home' : 'home')
+        setActiveTab('home')
+        return
+      }
+    } catch {}
+    // No valid session — go to onboarding after splash
+  }
+
   const handleNavigate = useCallback((tab: string) => {
     setActiveTab(tab)
     switch (tab) {
@@ -40,15 +67,18 @@ export default function App() {
     }
   }, [userRole])
 
-  const handleAuthSuccess = useCallback((user: UserProfile) => {
+  const handleAuthSuccess = useCallback(async (user: UserProfile) => {
     setCurrentUser(user)
+    await AsyncStorage.setItem(USER_KEY, JSON.stringify(user))
     const role = user.role.toLowerCase() as UserRole
     setUserRole(role)
     setScreen(role === 'donor' ? 'donor-home' : 'home')
     setActiveTab('home')
   }, [])
 
-  const handleLogout = useCallback(() => {
+  const handleLogout = useCallback(async () => {
+    await clearToken()
+    await AsyncStorage.removeItem(USER_KEY)
     setCurrentUser(null)
     setScreen('onboarding')
     setActiveTab('home')
@@ -84,6 +114,7 @@ export default function App() {
           onNotifications={() => handleNavigate('notifications')}
           activeTab={activeTab}
           userRole={userRole}
+          user={currentUser}
         />
       )}
 
@@ -93,6 +124,7 @@ export default function App() {
           onPostDonation={() => setScreen('post-donation')}
           onNotifications={() => handleNavigate('notifications')}
           activeTab={activeTab}
+          user={currentUser}
         />
       )}
 
@@ -112,11 +144,11 @@ export default function App() {
       )}
 
       {screen === 'claims' && (
-        <MyClaimsScreen onNavigate={handleNavigate} activeTab={activeTab} />
+        <MyClaimsScreen onNavigate={handleNavigate} activeTab={activeTab} user={currentUser} />
       )}
 
       {screen === 'notifications' && (
-        <NotificationsScreen onNavigate={handleNavigate} activeTab={activeTab} />
+        <NotificationsScreen onNavigate={handleNavigate} activeTab={activeTab} user={currentUser} />
       )}
 
       {screen === 'profile' && (

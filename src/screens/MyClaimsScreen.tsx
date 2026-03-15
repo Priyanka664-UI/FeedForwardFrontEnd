@@ -1,38 +1,71 @@
-import React, { useState } from 'react'
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native'
-import { MapPin, Clock, Phone, Navigation, CheckCircle } from 'lucide-react-native'
+import React, { useState, useEffect } from 'react'
+import { View, Text, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator } from 'react-native'
+import { Clock, Phone, Navigation, CheckCircle } from 'lucide-react-native'
 import { BottomTabBar } from '../components/BottomTabBar'
 import { colors } from '../theme/colors'
-
-const activeClaims = [
-  { id: 1, food: 'Paneer Biryani', donor: 'Hotel Sunshine', distance: '1.2 km', pickupTime: 'Today, 6:00 PM', status: 'accepted', quantity: '25 servings', step: 2 },
-  { id: 2, food: 'Mixed Vegetable Rice', donor: 'Green Leaf Restaurant', distance: '0.8 km', pickupTime: 'Today, 7:30 PM', status: 'pickup_scheduled', quantity: '15 servings', step: 3 },
-  { id: 3, food: 'Dal Fry with Roti', donor: 'Spice Garden', distance: '2.1 km', pickupTime: 'Tomorrow, 12:00 PM', status: 'collected', quantity: '30 servings', step: 4 },
-]
-
-const completedClaims = [
-  { id: 1, food: 'Chicken Curry', donor: 'Royal Kitchen', date: 'Mar 10, 2024', quantity: '20 servings' },
-  { id: 2, food: 'Fried Rice', donor: 'Dragon Palace', date: 'Mar 8, 2024', quantity: '35 servings' },
-  { id: 3, food: 'Pav Bhaji', donor: 'Street Food Hub', date: 'Mar 5, 2024', quantity: '40 servings' },
-]
+import { getMyClaims, updateClaimStatus, Claim, UserProfile } from '../services/api'
 
 const steps = ['Posted', 'Accepted', 'Picked Up', 'Delivered']
 
 interface Props {
   onNavigate: (screen: string) => void
   activeTab: string
+  user: UserProfile | null
 }
 
-export function MyClaimsScreen({ onNavigate, activeTab }: Props) {
+export function MyClaimsScreen({ onNavigate, activeTab, user }: Props) {
   const [tab, setTab] = useState<'active' | 'completed' | 'cancelled'>('active')
+  const [claims, setClaims] = useState<Claim[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    if (user?.userId) loadClaims()
+  }, [user])
+
+  const loadClaims = async () => {
+    try {
+      const data = await getMyClaims(user!.userId)
+      setClaims(data)
+    } catch {
+      setClaims([])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleMarkCollected = async (claimId: number) => {
+    try {
+      const updated = await updateClaimStatus(claimId, 'COLLECTED')
+      setClaims(prev => prev.map(c => c.id === claimId ? updated : c))
+    } catch {}
+  }
 
   const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'accepted': return { label: 'Accepted', bg: '#fef3c7', text: '#b45309' }
-      case 'pickup_scheduled': return { label: 'Pickup Scheduled', bg: '#dbeafe', text: '#1d4ed8' }
-      case 'collected': return { label: 'Collected', bg: '#dcfce7', text: '#15803d' }
+    switch (status?.toUpperCase()) {
+      case 'ACCEPTED': return { label: 'Accepted', bg: '#fef3c7', text: '#b45309' }
+      case 'PICKUP_SCHEDULED': return { label: 'Pickup Scheduled', bg: '#dbeafe', text: '#1d4ed8' }
+      case 'COLLECTED': return { label: 'Collected', bg: '#dcfce7', text: '#15803d' }
+      case 'CANCELLED': return { label: 'Cancelled', bg: '#fee2e2', text: colors.destructive }
       default: return { label: status, bg: colors.muted, text: colors.mutedForeground }
     }
+  }
+
+  const getStep = (status: string) => {
+    switch (status?.toUpperCase()) {
+      case 'ACCEPTED': return 2
+      case 'PICKUP_SCHEDULED': return 3
+      case 'COLLECTED': return 4
+      default: return 1
+    }
+  }
+
+  const activeClaims = claims.filter(c => !['COLLECTED', 'CANCELLED'].includes(c.status?.toUpperCase()))
+  const completedClaims = claims.filter(c => c.status?.toUpperCase() === 'COLLECTED')
+  const cancelledClaims = claims.filter(c => c.status?.toUpperCase() === 'CANCELLED')
+
+  const formatDate = (dateStr: string) => {
+    if (!dateStr) return ''
+    return new Date(dateStr).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
   }
 
   return (
@@ -42,7 +75,6 @@ export function MyClaimsScreen({ onNavigate, activeTab }: Props) {
         <Text style={styles.headerSub}>Track your active pickups</Text>
       </View>
 
-      {/* Tabs */}
       <View style={styles.tabs}>
         {(['active', 'completed', 'cancelled'] as const).map((t) => (
           <TouchableOpacity key={t} style={styles.tabBtn} onPress={() => setTab(t)}>
@@ -52,97 +84,124 @@ export function MyClaimsScreen({ onNavigate, activeTab }: Props) {
         ))}
       </View>
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 16, paddingBottom: 80 }}>
-        {tab === 'active' && activeClaims.map((claim) => {
-          const badge = getStatusBadge(claim.status)
-          return (
-            <View key={claim.id} style={styles.card}>
-              <View style={styles.cardTop}>
-                <Text style={styles.foodName}>{claim.food}</Text>
-                <View style={[styles.badge, { backgroundColor: badge.bg }]}>
-                  <Text style={[styles.badgeText, { color: badge.text }]}>{badge.label}</Text>
-                </View>
+      {loading ? (
+        <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} />
+      ) : (
+        <ScrollView style={styles.content} showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 16, paddingBottom: 80 }}>
+          {tab === 'active' && (
+            activeClaims.length === 0 ? (
+              <View style={styles.empty}>
+                <Text style={styles.emptyEmoji}>🍽️</Text>
+                <Text style={styles.emptyTitle}>No active claims</Text>
+                <Text style={styles.emptySub}>Claim a donation to get started</Text>
               </View>
-
-              <View style={styles.metaRow}>
-                <Text style={styles.metaText}>🏢 {claim.donor}</Text>
-                <View style={styles.metaItem}>
-                  <MapPin size={12} color={colors.mutedForeground} />
-                  <Text style={styles.metaText}>{claim.distance}</Text>
-                </View>
-              </View>
-
-              <View style={styles.timeRow}>
-                <Clock size={16} color={colors.primary} />
-                <Text style={styles.timeText}>{claim.pickupTime}</Text>
-              </View>
-
-              {/* Stepper */}
-              <View style={styles.stepper}>
-                {steps.map((s, i) => (
-                  <View key={s} style={styles.stepWrapper}>
-                    <View style={styles.stepCol}>
-                      <View style={[styles.stepCircle, i < claim.step && styles.stepCircleActive]}>
-                        {i < claim.step
-                          ? <CheckCircle size={14} color="#fff" />
-                          : <Text style={styles.stepNum}>{i + 1}</Text>
-                        }
-                      </View>
-                      <Text style={styles.stepLabel}>{s}</Text>
+            ) : activeClaims.map((claim) => {
+              const badge = getStatusBadge(claim.status)
+              const step = getStep(claim.status)
+              return (
+                <View key={claim.id} style={styles.card}>
+                  <View style={styles.cardTop}>
+                    <Text style={styles.foodName}>{claim.foodName}</Text>
+                    <View style={[styles.badge, { backgroundColor: badge.bg }]}>
+                      <Text style={[styles.badgeText, { color: badge.text }]}>{badge.label}</Text>
                     </View>
-                    {i < steps.length - 1 && (
-                      <View style={[styles.stepLine, i < claim.step - 1 && styles.stepLineActive]} />
+                  </View>
+
+                  <View style={styles.metaRow}>
+                    <Text style={styles.metaText}>🏢 {claim.donorOrganization || claim.donorName}</Text>
+                  </View>
+
+                  <View style={styles.timeRow}>
+                    <Clock size={16} color={colors.primary} />
+                    <Text style={styles.timeText}>{claim.pickupTime}</Text>
+                  </View>
+
+                  <View style={styles.stepper}>
+                    {steps.map((s, i) => (
+                      <View key={s} style={styles.stepWrapper}>
+                        <View style={styles.stepCol}>
+                          <View style={[styles.stepCircle, i < step && styles.stepCircleActive]}>
+                            {i < step
+                              ? <CheckCircle size={14} color="#fff" />
+                              : <Text style={styles.stepNum}>{i + 1}</Text>
+                            }
+                          </View>
+                          <Text style={styles.stepLabel}>{s}</Text>
+                        </View>
+                        {i < steps.length - 1 && (
+                          <View style={[styles.stepLine, i < step - 1 && styles.stepLineActive]} />
+                        )}
+                      </View>
+                    ))}
+                  </View>
+
+                  <View style={styles.actionRow}>
+                    <TouchableOpacity style={styles.dirBtn}>
+                      <Navigation size={16} color={colors.primary} />
+                      <Text style={styles.dirBtnText}>Get Directions</Text>
+                    </TouchableOpacity>
+                    {claim.status?.toUpperCase() === 'PICKUP_SCHEDULED' ? (
+                      <TouchableOpacity style={styles.collectBtn} onPress={() => handleMarkCollected(claim.id)}>
+                        <Text style={styles.collectBtnText}>Mark as Collected</Text>
+                      </TouchableOpacity>
+                    ) : (
+                      <TouchableOpacity style={styles.contactBtn}>
+                        <Phone size={16} color={colors.accent} />
+                        <Text style={styles.contactBtnText}>Contact</Text>
+                      </TouchableOpacity>
                     )}
                   </View>
-                ))}
-              </View>
+                </View>
+              )
+            })
+          )}
 
-              <View style={styles.actionRow}>
-                <TouchableOpacity style={styles.dirBtn}>
-                  <Navigation size={16} color={colors.primary} />
-                  <Text style={styles.dirBtnText}>Get Directions</Text>
-                </TouchableOpacity>
-                {claim.status === 'pickup_scheduled' ? (
-                  <TouchableOpacity style={styles.collectBtn}>
-                    <Text style={styles.collectBtnText}>Mark as Collected</Text>
-                  </TouchableOpacity>
-                ) : (
-                  <TouchableOpacity style={styles.contactBtn}>
-                    <Phone size={16} color={colors.accent} />
-                    <Text style={styles.contactBtnText}>Contact</Text>
-                  </TouchableOpacity>
-                )}
+          {tab === 'completed' && (
+            completedClaims.length === 0 ? (
+              <View style={styles.empty}>
+                <Text style={styles.emptyEmoji}>✅</Text>
+                <Text style={styles.emptyTitle}>No completed claims yet</Text>
               </View>
-            </View>
-          )
-        })}
-
-        {tab === 'completed' && completedClaims.map((claim) => (
-          <View key={claim.id} style={styles.card}>
-            <View style={styles.cardTop}>
-              <View>
-                <Text style={styles.foodName}>{claim.food}</Text>
-                <Text style={styles.metaText}>{claim.donor} · {claim.date}</Text>
-                <View style={[styles.badge, { backgroundColor: '#dbeafe', marginTop: 8 }]}>
-                  <Text style={[styles.badgeText, { color: colors.secondary }]}>{claim.quantity}</Text>
+            ) : completedClaims.map((claim) => (
+              <View key={claim.id} style={styles.card}>
+                <View style={styles.cardTop}>
+                  <View>
+                    <Text style={styles.foodName}>{claim.foodName}</Text>
+                    <Text style={styles.metaText}>{claim.donorOrganization || claim.donorName} · {formatDate(claim.claimedAt)}</Text>
+                    <View style={[styles.badge, { backgroundColor: '#dbeafe', marginTop: 8 }]}>
+                      <Text style={[styles.badgeText, { color: colors.secondary }]}>{claim.servings} servings</Text>
+                    </View>
+                  </View>
+                  <View style={[styles.badge, { backgroundColor: '#dcfce7' }]}>
+                    <CheckCircle size={12} color="#15803d" />
+                    <Text style={[styles.badgeText, { color: '#15803d' }]}>Delivered</Text>
+                  </View>
                 </View>
               </View>
-              <View style={[styles.badge, { backgroundColor: '#dcfce7' }]}>
-                <CheckCircle size={12} color="#15803d" />
-                <Text style={[styles.badgeText, { color: '#15803d' }]}>Delivered</Text>
-              </View>
-            </View>
-          </View>
-        ))}
+            ))
+          )}
 
-        {tab === 'cancelled' && (
-          <View style={styles.empty}>
-            <Text style={styles.emptyEmoji}>📦</Text>
-            <Text style={styles.emptyTitle}>No cancelled claims</Text>
-            <Text style={styles.emptySub}>Great job keeping your commitments!</Text>
-          </View>
-        )}
-      </ScrollView>
+          {tab === 'cancelled' && (
+            cancelledClaims.length === 0 ? (
+              <View style={styles.empty}>
+                <Text style={styles.emptyEmoji}>📦</Text>
+                <Text style={styles.emptyTitle}>No cancelled claims</Text>
+                <Text style={styles.emptySub}>Great job keeping your commitments!</Text>
+              </View>
+            ) : cancelledClaims.map((claim) => (
+              <View key={claim.id} style={styles.card}>
+                <View style={styles.cardTop}>
+                  <Text style={styles.foodName}>{claim.foodName}</Text>
+                  <View style={[styles.badge, { backgroundColor: '#fee2e2' }]}>
+                    <Text style={[styles.badgeText, { color: colors.destructive }]}>Cancelled</Text>
+                  </View>
+                </View>
+                <Text style={styles.metaText}>{claim.donorOrganization || claim.donorName} · {formatDate(claim.claimedAt)}</Text>
+              </View>
+            ))
+          )}
+        </ScrollView>
+      )}
 
       <BottomTabBar activeTab={activeTab} onNavigate={onNavigate} />
     </View>
@@ -173,7 +232,6 @@ const styles = StyleSheet.create({
   badge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12 },
   badgeText: { fontSize: 11, fontWeight: '500' },
   metaRow: { flexDirection: 'row', gap: 16, marginBottom: 8 },
-  metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   metaText: { fontSize: 13, color: colors.mutedForeground },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 16 },
   timeText: { fontSize: 13, color: colors.foreground },

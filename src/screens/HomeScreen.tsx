@@ -1,8 +1,9 @@
-import React, { useState } from 'react'
-import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet } from 'react-native'
+import React, { useState, useEffect } from 'react'
+import { View, Text, TextInput, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator } from 'react-native'
 import { Bell, Search, SlidersHorizontal, MapPin, Plus } from 'lucide-react-native'
 import { BottomTabBar } from '../components/BottomTabBar'
 import { colors } from '../theme/colors'
+import { getAvailableDonations, Donation, UserProfile } from '../services/api'
 
 const filters = [
   { id: 'all', label: 'All' },
@@ -12,60 +13,67 @@ const filters = [
   { id: 'nearby', label: '< 2 km' },
 ]
 
-const urgentDonations = [
-  { id: 1, name: 'Paneer Curry', donor: 'Taj Hotel', distance: '1.2 km', quantity: '15 servings', isVeg: true, expiresIn: '45m' },
-  { id: 2, name: 'Biryani Mix', donor: 'Royal Kitchen', distance: '0.8 km', quantity: '20 servings', isVeg: false, expiresIn: '1h 15m' },
-]
-
-const donations = [
-  { id: 1, name: 'Mixed Vegetable Rice', donor: 'Green Leaf Restaurant', distance: '0.5 km', quantity: '25 servings', isVeg: true, expiresIn: '4h 30m' },
-  { id: 2, name: 'Chicken Curry', donor: 'Spice Garden', distance: '1.8 km', quantity: '12 servings', isVeg: false, expiresIn: '3h 20m' },
-  { id: 3, name: 'Dal Makhani', donor: 'Hotel Paradise', distance: '2.1 km', quantity: '30 servings', isVeg: true, expiresIn: '5h 15m' },
-  { id: 4, name: 'Fresh Salad Bowl', donor: 'Healthy Bites Cafe', distance: '0.9 km', quantity: '8 servings', isVeg: true, expiresIn: '2h 45m' },
-]
-
 interface Props {
   onNavigate: (screen: string) => void
   onPostDonation: () => void
   onNotifications: () => void
   activeTab: string
   userRole?: 'donor' | 'ngo' | 'volunteer'
+  user: UserProfile | null
 }
 
-export function HomeScreen({ onNavigate, onPostDonation, onNotifications, activeTab, userRole = 'ngo' }: Props) {
+export function HomeScreen({ onNavigate, onPostDonation, onNotifications, activeTab, userRole = 'ngo', user }: Props) {
   const [activeFilter, setActiveFilter] = useState('all')
+  const [donations, setDonations] = useState<Donation[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    loadDonations()
+  }, [activeFilter])
+
+  const loadDonations = async () => {
+    setLoading(true)
+    try {
+      const foodType = activeFilter === 'veg' ? 'VEG' : activeFilter === 'nonveg' ? 'NONVEG' : undefined
+      const data = await getAvailableDonations(foodType)
+      setDonations(data)
+    } catch {
+      setDonations([])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const urgentDonations = donations.filter(d => d.expiryTime && isExpiringSoon(d.expiryTime))
+  const regularDonations = donations.filter(d => !d.expiryTime || !isExpiringSoon(d.expiryTime))
 
   return (
     <View style={styles.container}>
-      {/* Header */}
       <View style={styles.header}>
         <View>
           <Text style={styles.greeting}>Good morning, 🌿</Text>
-          <Text style={styles.orgName}>Hope Foundation</Text>
+          <Text style={styles.orgName}>{user?.organization || user?.fullName || ''}</Text>
         </View>
         <TouchableOpacity onPress={onNotifications} style={styles.bellBtn}>
           <Bell size={24} color={colors.primaryForeground} />
-          <View style={styles.badge}><Text style={styles.badgeText}>3</Text></View>
         </TouchableOpacity>
       </View>
 
-      {/* Search */}
       <View style={styles.searchBar}>
         <Search size={20} color={colors.mutedForeground} />
         <TextInput style={styles.searchInput} placeholder="Search food donations..." placeholderTextColor={colors.mutedForeground} />
         <SlidersHorizontal size={20} color={colors.mutedForeground} />
       </View>
 
-      {/* Location */}
-      <View style={styles.locationBar}>
-        <View style={styles.locationLeft}>
-          <MapPin size={16} color={colors.primary} />
-          <Text style={styles.locationText}>Donations near <Text style={{ fontWeight: '600' }}>Pune, MH</Text></Text>
+      {user?.city ? (
+        <View style={styles.locationBar}>
+          <View style={styles.locationLeft}>
+            <MapPin size={16} color={colors.primary} />
+            <Text style={styles.locationText}>Donations near <Text style={{ fontWeight: '600' }}>{user.city}</Text></Text>
+          </View>
         </View>
-        <TouchableOpacity><Text style={styles.changeText}>Change</Text></TouchableOpacity>
-      </View>
+      ) : null}
 
-      {/* Filters */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll} contentContainerStyle={styles.filterContent}>
         {filters.map((f) => (
           <TouchableOpacity key={f.id} style={[styles.filterChip, activeFilter === f.id && styles.filterChipActive]} onPress={() => setActiveFilter(f.id)}>
@@ -74,51 +82,58 @@ export function HomeScreen({ onNavigate, onPostDonation, onNotifications, active
         ))}
       </ScrollView>
 
-      {/* Content */}
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 80 }}>
-        {/* Urgent */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>⚠️ Expiring Soon</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
-            {urgentDonations.map((item) => (
-              <View key={item.id} style={styles.urgentCard}>
-                <View style={styles.urgentImage} />
-                <Text style={styles.cardName}>{item.name}</Text>
-                <Text style={styles.cardDonor}>{item.donor}</Text>
-                <View style={styles.urgentBottom}>
-                  <Text style={styles.expiryRed}>⏱ {item.expiresIn}</Text>
-                  <TouchableOpacity style={styles.claimSmallBtn}><Text style={styles.claimSmallText}>Claim</Text></TouchableOpacity>
-                </View>
-              </View>
-            ))}
-          </ScrollView>
-        </View>
+      {loading ? (
+        <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} />
+      ) : (
+        <ScrollView style={styles.content} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 80 }}>
+          {urgentDonations.length > 0 && (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>⚠️ Expiring Soon</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+                {urgentDonations.map((item) => (
+                  <View key={item.id} style={styles.urgentCard}>
+                    <View style={styles.urgentImage} />
+                    <Text style={styles.cardName}>{item.foodName}</Text>
+                    <Text style={styles.cardDonor}>{item.donorOrganization || item.donorName}</Text>
+                    <View style={styles.urgentBottom}>
+                      <Text style={styles.expiryRed}>⏱ {item.expiryTime}</Text>
+                      <TouchableOpacity style={styles.claimSmallBtn}><Text style={styles.claimSmallText}>Claim</Text></TouchableOpacity>
+                    </View>
+                  </View>
+                ))}
+              </ScrollView>
+            </View>
+          )}
 
-        {/* Available */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Available Donations</Text>
-          {donations.map((item) => (
-            <View key={item.id} style={styles.donationCard}>
-              <View style={styles.donationImage} />
-              <View style={styles.donationInfo}>
-                <Text style={styles.cardName}>{item.name}</Text>
-                <Text style={styles.cardDonor}>{item.donor} · 📍 {item.distance}</Text>
-                <View style={styles.badgeRow}>
-                  <View style={styles.qtyBadge}><Text style={styles.qtyText}>{item.quantity}</Text></View>
-                  <View style={[styles.vegBadge, { backgroundColor: item.isVeg ? '#dcfce7' : '#fee2e2' }]}>
-                    <View style={[styles.vegDot, { backgroundColor: item.isVeg ? colors.success : colors.destructive }]} />
-                    <Text style={[styles.vegText, { color: item.isVeg ? colors.success : colors.destructive }]}>{item.isVeg ? 'Veg' : 'Non-Veg'}</Text>
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Available Donations</Text>
+            {regularDonations.length === 0 ? (
+              <Text style={{ color: colors.mutedForeground, textAlign: 'center', marginTop: 20 }}>No donations available</Text>
+            ) : (
+              regularDonations.map((item) => (
+                <View key={item.id} style={styles.donationCard}>
+                  <View style={styles.donationImage} />
+                  <View style={styles.donationInfo}>
+                    <Text style={styles.cardName}>{item.foodName}</Text>
+                    <Text style={styles.cardDonor}>{item.donorOrganization || item.donorName} · 📍 {item.pickupAddress}</Text>
+                    <View style={styles.badgeRow}>
+                      <View style={styles.qtyBadge}><Text style={styles.qtyText}>{item.servings} servings</Text></View>
+                      <View style={[styles.vegBadge, { backgroundColor: item.foodType === 'VEG' ? '#dcfce7' : '#fee2e2' }]}>
+                        <View style={[styles.vegDot, { backgroundColor: item.foodType === 'VEG' ? colors.success : colors.destructive }]} />
+                        <Text style={[styles.vegText, { color: item.foodType === 'VEG' ? colors.success : colors.destructive }]}>{item.foodType === 'VEG' ? 'Veg' : 'Non-Veg'}</Text>
+                      </View>
+                    </View>
+                    <View style={styles.donationBottom}>
+                      <Text style={styles.expiryGreen}>⏱ Expires {item.expiryTime}</Text>
+                      <TouchableOpacity style={styles.claimBtn}><Text style={styles.claimText}>Claim</Text></TouchableOpacity>
+                    </View>
                   </View>
                 </View>
-                <View style={styles.donationBottom}>
-                  <Text style={styles.expiryGreen}>⏱ Expires in {item.expiresIn}</Text>
-                  <TouchableOpacity style={styles.claimBtn}><Text style={styles.claimText}>Claim</Text></TouchableOpacity>
-                </View>
-              </View>
-            </View>
-          ))}
-        </View>
-      </ScrollView>
+              ))
+            )}
+          </View>
+        </ScrollView>
+      )}
 
       {userRole === 'donor' && (
         <TouchableOpacity style={styles.fab} onPress={onPostDonation}>
@@ -131,6 +146,18 @@ export function HomeScreen({ onNavigate, onPostDonation, onNotifications, active
   )
 }
 
+function isExpiringSoon(expiryTime: string): boolean {
+  try {
+    const [h, m] = expiryTime.split(':').map(Number)
+    const now = new Date()
+    const expiry = new Date()
+    expiry.setHours(h, m, 0, 0)
+    return expiry.getTime() - now.getTime() < 2 * 60 * 60 * 1000
+  } catch {
+    return false
+  }
+}
+
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   header: {
@@ -140,11 +167,6 @@ const styles = StyleSheet.create({
   greeting: { fontSize: 13, color: 'rgba(255,255,255,0.8)' },
   orgName: { fontSize: 18, fontWeight: 'bold', color: colors.primaryForeground },
   bellBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  badge: {
-    position: 'absolute', top: 2, right: 2, width: 18, height: 18,
-    backgroundColor: colors.accent, borderRadius: 9, alignItems: 'center', justifyContent: 'center',
-  },
-  badgeText: { fontSize: 10, fontWeight: 'bold', color: colors.accentForeground },
   searchBar: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
     marginHorizontal: 16, marginTop: 12, height: 44,
@@ -159,7 +181,6 @@ const styles = StyleSheet.create({
   },
   locationLeft: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   locationText: { fontSize: 13, color: colors.foreground },
-  changeText: { fontSize: 13, color: colors.accent },
   filterScroll: { maxHeight: 52 },
   filterContent: { paddingHorizontal: 16, paddingVertical: 10, gap: 8 },
   filterChip: {

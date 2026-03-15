@@ -1,22 +1,10 @@
-import React from 'react'
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native'
-import { Bell, ChevronRight, Plus, Check, Package, Utensils } from 'lucide-react-native'
+import React, { useState, useEffect } from 'react'
+import { View, Text, TouchableOpacity, ScrollView, StyleSheet, ActivityIndicator } from 'react-native'
+import { Bell, ChevronRight, Plus, Utensils } from 'lucide-react-native'
 import { BottomTabBar } from '../components/BottomTabBar'
 import { colors } from '../theme/colors'
+import { getMyDonations, Donation, UserProfile } from '../services/api'
 
-const activeDonations = [
-  { id: 1, name: 'Vegetable Biryani', time: '2 hrs ago', status: 'posted' },
-  { id: 2, name: 'Dal Makhani', time: '5 hrs ago', status: 'accepted', claimedBy: 'Helping Hands NGO' },
-  { id: 3, name: 'Mixed Veg Curry', time: '1 day ago', status: 'collected' },
-]
-
-const recentActivity = [
-  { id: 1, icon: 'check', text: 'Biryani picked up by Helping Hands NGO', time: '2h ago' },
-  { id: 2, icon: 'package', text: 'Dal Makhani claimed by Food For All', time: '5h ago' },
-  { id: 3, icon: 'utensils', text: 'You posted Paneer Butter Masala', time: '1d ago' },
-]
-
-const chartData = [3, 5, 2, 8, 6, 4, 7]
 const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 interface Props {
@@ -24,61 +12,83 @@ interface Props {
   onPostDonation: () => void
   onNotifications: () => void
   activeTab: string
+  user: UserProfile | null
 }
 
-export function DonorDashboardScreen({ onNavigate, onPostDonation, onNotifications, activeTab }: Props) {
+export function DonorDashboardScreen({ onNavigate, onPostDonation, onNotifications, activeTab, user }: Props) {
+  const [donations, setDonations] = useState<Donation[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    if (user?.userId) loadDonations()
+  }, [user])
+
+  const loadDonations = async () => {
+    try {
+      const data = await getMyDonations(user!.userId)
+      setDonations(data)
+    } catch {
+      setDonations([])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const activeDonations = donations.filter(d => d.status !== 'COMPLETED' && d.status !== 'EXPIRED')
+  const completedCount = donations.filter(d => d.status === 'COMPLETED').length
+
   const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'posted': return { label: 'Posted', bg: colors.muted, text: colors.mutedForeground }
-      case 'accepted': return { label: 'Accepted', bg: '#fef3c7', text: '#b45309' }
-      case 'collected': return { label: 'Collected', bg: '#dcfce7', text: '#15803d' }
+    switch (status?.toUpperCase()) {
+      case 'POSTED': return { label: 'Posted', bg: colors.muted, text: colors.mutedForeground }
+      case 'CLAIMED': return { label: 'Accepted', bg: '#fef3c7', text: '#b45309' }
+      case 'COMPLETED': return { label: 'Collected', bg: '#dcfce7', text: '#15803d' }
       default: return { label: status, bg: colors.muted, text: colors.mutedForeground }
     }
   }
 
-  const getActivityIcon = (icon: string) => {
-    if (icon === 'check') return <Check size={16} color="#16a34a" />
-    if (icon === 'package') return <Package size={16} color="#d97706" />
-    return <Utensils size={16} color={colors.primary} />
-  }
+  const chartData = days.map((_, i) => {
+    const day = donations.filter(d => new Date(d.createdAt).getDay() === (i + 1) % 7).length
+    return day || 0
+  })
+  const maxChart = Math.max(...chartData, 1)
 
   return (
     <View style={styles.container}>
       <View style={styles.header}>
         <View>
-          <Text style={styles.headerTitle}>Hello, Hotel Sunshine</Text>
-          <Text style={styles.headerSub}>You've saved 42 meals this month!</Text>
+          <Text style={styles.headerTitle}>Hello, {user?.organization || user?.fullName || ''}</Text>
+          <Text style={styles.headerSub}>You've saved {user?.mealsSaved ?? 0} meals this month!</Text>
         </View>
         <TouchableOpacity onPress={onNotifications} style={styles.bellBtn}>
           <Bell size={24} color={colors.primaryForeground} />
-          <View style={styles.badge}><Text style={styles.badgeText}>3</Text></View>
         </TouchableOpacity>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 80 }}>
-        {/* Impact Card */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Your Impact This Month</Text>
           <View style={styles.metricsRow}>
-            {[{ emoji: '🍽️', value: '42 Meals' }, { emoji: '📦', value: '8 Donations' }, { emoji: '✅', value: '6 Completed' }].map((m) => (
+            {[
+              { emoji: '🍽️', value: `${user?.mealsSaved ?? 0} Meals` },
+              { emoji: '📦', value: `${user?.totalDonations ?? 0} Donations` },
+              { emoji: '✅', value: `${completedCount} Completed` },
+            ].map((m) => (
               <View key={m.value} style={styles.metricItem}>
                 <Text style={styles.metricEmoji}>{m.emoji}</Text>
                 <Text style={styles.metricText}>{m.value}</Text>
               </View>
             ))}
           </View>
-          {/* Simple chart */}
           <View style={styles.chartRow}>
             {chartData.map((v, i) => (
               <View key={i} style={styles.chartBarWrapper}>
-                <View style={[styles.chartBar, { height: (v / 8) * 48 }]} />
+                <View style={[styles.chartBar, { height: (v / maxChart) * 48 || 4 }]} />
                 <Text style={styles.chartLabel}>{days[i]}</Text>
               </View>
             ))}
           </View>
         </View>
 
-        {/* CTA */}
         <View style={styles.ctaCard}>
           <Text style={styles.ctaEmoji}>🍱</Text>
           <View style={styles.ctaText}>
@@ -91,46 +101,35 @@ export function DonorDashboardScreen({ onNavigate, onPostDonation, onNotificatio
           </TouchableOpacity>
         </View>
 
-        {/* Active Donations */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>My Active Donations</Text>
-            <TouchableOpacity><Text style={styles.seeAll}>See all</Text></TouchableOpacity>
           </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
-            {activeDonations.map((d) => {
-              const badge = getStatusBadge(d.status)
-              return (
-                <View key={d.id} style={styles.donationCard}>
-                  <View style={styles.donationImage}>
-                    <Utensils size={28} color={colors.mutedForeground} />
-                  </View>
-                  <View style={styles.donationCardBody}>
-                    <Text style={styles.donationName}>{d.name}</Text>
-                    <Text style={styles.donationTime}>Posted {d.time}</Text>
-                    <View style={[styles.statusBadge, { backgroundColor: badge.bg }]}>
-                      <Text style={[styles.statusText, { color: badge.text }]}>{badge.label}</Text>
+          {loading ? (
+            <ActivityIndicator color={colors.primary} />
+          ) : activeDonations.length === 0 ? (
+            <Text style={{ color: colors.mutedForeground, textAlign: 'center', marginTop: 8 }}>No active donations</Text>
+          ) : (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+              {activeDonations.map((d) => {
+                const badge = getStatusBadge(d.status)
+                return (
+                  <View key={d.id} style={styles.donationCard}>
+                    <View style={styles.donationImage}>
+                      <Utensils size={28} color={colors.mutedForeground} />
                     </View>
-                    {d.status === 'accepted' && d.claimedBy && (
-                      <Text style={styles.claimedBy}>Claimed by {d.claimedBy}</Text>
-                    )}
+                    <View style={styles.donationCardBody}>
+                      <Text style={styles.donationName}>{d.foodName}</Text>
+                      <Text style={styles.donationTime}>Posted {formatTime(d.createdAt)}</Text>
+                      <View style={[styles.statusBadge, { backgroundColor: badge.bg }]}>
+                        <Text style={[styles.statusText, { color: badge.text }]}>{badge.label}</Text>
+                      </View>
+                    </View>
                   </View>
-                </View>
-              )
-            })}
-          </ScrollView>
-        </View>
-
-        {/* Recent Activity */}
-        <View style={[styles.card, { marginHorizontal: 16, marginTop: 0 }]}>
-          <Text style={styles.cardTitle}>Recent Activity</Text>
-          {recentActivity.map((a) => (
-            <View key={a.id} style={styles.activityRow}>
-              <View style={styles.activityIcon}>{getActivityIcon(a.icon)}</View>
-              <Text style={styles.activityText}>{a.text}</Text>
-              <Text style={styles.activityTime}>{a.time}</Text>
-            </View>
-          ))}
+                )
+              })}
+            </ScrollView>
+          )}
         </View>
       </ScrollView>
 
@@ -143,6 +142,15 @@ export function DonorDashboardScreen({ onNavigate, onPostDonation, onNotificatio
   )
 }
 
+function formatTime(dateStr: string): string {
+  if (!dateStr) return ''
+  const diff = Date.now() - new Date(dateStr).getTime()
+  const h = Math.floor(diff / 3600000)
+  if (h < 1) return 'just now'
+  if (h < 24) return `${h}h ago`
+  return `${Math.floor(h / 24)}d ago`
+}
+
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   header: {
@@ -152,11 +160,6 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 18, fontWeight: 'bold', color: colors.primaryForeground },
   headerSub: { fontSize: 13, color: 'rgba(255,255,255,0.8)', marginTop: 4 },
   bellBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  badge: {
-    position: 'absolute', top: 2, right: 2, width: 18, height: 18,
-    backgroundColor: colors.accent, borderRadius: 9, alignItems: 'center', justifyContent: 'center',
-  },
-  badgeText: { fontSize: 10, fontWeight: 'bold', color: colors.accentForeground },
   card: {
     backgroundColor: colors.card, borderRadius: 16, padding: 16, margin: 16,
     borderWidth: 1, borderColor: colors.border,
@@ -190,7 +193,6 @@ const styles = StyleSheet.create({
   section: { paddingHorizontal: 16, marginBottom: 16 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
   sectionTitle: { fontSize: 15, fontWeight: '600', color: colors.foreground },
-  seeAll: { fontSize: 13, color: colors.primary, fontWeight: '500' },
   donationCard: {
     width: 176, backgroundColor: colors.card, borderRadius: 12,
     borderWidth: 1, borderColor: colors.border, overflow: 'hidden',
@@ -201,11 +203,6 @@ const styles = StyleSheet.create({
   donationTime: { fontSize: 11, color: colors.mutedForeground, marginTop: 4 },
   statusBadge: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, marginTop: 6 },
   statusText: { fontSize: 10, fontWeight: '500' },
-  claimedBy: { fontSize: 10, color: '#16a34a', marginTop: 4 },
-  activityRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
-  activityIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.muted, alignItems: 'center', justifyContent: 'center' },
-  activityText: { flex: 1, fontSize: 13, color: colors.foreground },
-  activityTime: { fontSize: 11, color: colors.mutedForeground },
   fab: {
     position: 'absolute', bottom: 80, right: 20, width: 56, height: 56,
     backgroundColor: colors.accent, borderRadius: 28, alignItems: 'center', justifyContent: 'center',
