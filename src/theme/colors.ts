@@ -1,0 +1,17 @@
+export const colors = {
+  primary: '#2D6A4F',
+  primaryForeground: '#FFFFFF',
+  accent: '#F4A261',
+  accentForeground: '#1A1A1A',
+  background: '#F9FAFB',
+  card: '#FFFFFF',
+  border: '#E5E7EB',
+  muted: '#F3F4F6',
+  mutedForeground: '#9CA3AF',
+  foreground: '#111827',
+  destructive: '#EF4444',
+  destructiveForeground: '#FFFFFF',
+  success: '#22C55E',
+  successForeground: '#FFFFFF',
+  secondary: '#3B82F6',
+}
