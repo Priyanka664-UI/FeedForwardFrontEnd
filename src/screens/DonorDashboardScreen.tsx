@@ -64,7 +64,7 @@ export function DonorDashboardScreen({ onNavigate, onPostDonation, onNotificatio
         </TouchableOpacity>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 80 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 110 }}>
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Your Impact This Month</Text>
           <View style={styles.metricsRow}>
@@ -137,7 +137,7 @@ export function DonorDashboardScreen({ onNavigate, onPostDonation, onNotificatio
         <Plus size={28} color={colors.accentForeground} />
       </TouchableOpacity>
 
-      <BottomTabBar activeTab={activeTab} onNavigate={onNavigate} />
+      <BottomTabBar activeTab={activeTab} onNavigate={onNavigate} role="donor" />
     </View>
   )
 }
@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
   statusBadge: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, marginTop: 6 },
   statusText: { fontSize: 10, fontWeight: '500' },
   fab: {
-    position: 'absolute', bottom: 80, right: 20, width: 56, height: 56,
+    position: 'absolute', bottom: 100, right: 20, width: 56, height: 56,
     backgroundColor: colors.accent, borderRadius: 28, alignItems: 'center', justifyContent: 'center',
     shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, elevation: 6,
   },

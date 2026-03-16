@@ -17,9 +17,10 @@ interface Props {
   onNavigate: (screen: string) => void
   activeTab: string
   user: UserProfile | null
+  role?: 'donor' | 'ngo' | 'volunteer'
 }
 
-export function NotificationsScreen({ onNavigate, activeTab, user }: Props) {
+export function NotificationsScreen({ onNavigate, activeTab, user, role = 'ngo' }: Props) {
   const [activeFilter, setActiveFilter] = useState('all')
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [loading, setLoading] = useState(true)
@@ -106,7 +107,7 @@ export function NotificationsScreen({ onNavigate, activeTab, user }: Props) {
       {loading ? (
         <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} />
       ) : (
-        <ScrollView style={styles.list} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 80 }}>
+        <ScrollView style={styles.list} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 110 }}>
           {notifications.length > 0 ? (
             Object.entries(grouped).map(([date, items]) => (
               <View key={date}>
@@ -146,7 +147,7 @@ export function NotificationsScreen({ onNavigate, activeTab, user }: Props) {
         </ScrollView>
       )}
 
-      <BottomTabBar activeTab={activeTab} onNavigate={onNavigate} />
+      <BottomTabBar activeTab={activeTab} onNavigate={onNavigate} role={role} />
     </View>
   )
 }

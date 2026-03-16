@@ -16,9 +16,10 @@ interface Props {
   onNavigate: (screen: string) => void
   onClaimDonation?: () => void
   activeTab: string
+  role?: 'donor' | 'ngo' | 'volunteer'
 }
 
-export function MapViewScreen({ onNavigate, onClaimDonation, activeTab }: Props) {
+export function MapViewScreen({ onNavigate, onClaimDonation, activeTab, role = 'ngo' }: Props) {
   const [selected, setSelected] = useState<typeof markers[0] | null>(null)
 
   const getMarkerColor = (type: string) => {
@@ -127,7 +128,7 @@ export function MapViewScreen({ onNavigate, onClaimDonation, activeTab }: Props)
         </TouchableOpacity>
       </Modal>
 
-      <BottomTabBar activeTab={activeTab} onNavigate={onNavigate} />
+      <BottomTabBar activeTab={activeTab} onNavigate={onNavigate} role={role} />
     </View>
   )
 }

@@ -11,9 +11,10 @@ interface Props {
   onNavigate: (screen: string) => void
   activeTab: string
   user: UserProfile | null
+  role?: 'donor' | 'ngo' | 'volunteer'
 }
 
-export function MyClaimsScreen({ onNavigate, activeTab, user }: Props) {
+export function MyClaimsScreen({ onNavigate, activeTab, user, role = 'ngo' }: Props) {
   const [tab, setTab] = useState<'active' | 'completed' | 'cancelled'>('active')
   const [claims, setClaims] = useState<Claim[]>([])
   const [loading, setLoading] = useState(true)
@@ -87,7 +88,7 @@ export function MyClaimsScreen({ onNavigate, activeTab, user }: Props) {
       {loading ? (
         <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} />
       ) : (
-        <ScrollView style={styles.content} showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 16, paddingBottom: 80 }}>
+        <ScrollView style={styles.content} showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 16, paddingBottom: 110 }}>
           {tab === 'active' && (
             activeClaims.length === 0 ? (
               <View style={styles.empty}>
@@ -203,7 +204,7 @@ export function MyClaimsScreen({ onNavigate, activeTab, user }: Props) {
         </ScrollView>
       )}
 
-      <BottomTabBar activeTab={activeTab} onNavigate={onNavigate} />
+      <BottomTabBar activeTab={activeTab} onNavigate={onNavigate} role={role} />
     </View>
   )
 }

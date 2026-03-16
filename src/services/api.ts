@@ -208,6 +208,24 @@ export async function markAllNotificationsRead(userId: number): Promise<void> {
   if (!res.ok) throw new Error(await res.text())
 }
 
+export async function changePassword(userId: number, currentPassword: string, newPassword: string): Promise<void> {
+  const res = await fetch(`${BASE_URL}/users/${userId}/change-password`, {
+    method: 'PATCH',
+    headers: await authHeaders(),
+    body: JSON.stringify({ currentPassword, newPassword }),
+  })
+  if (!res.ok) throw new Error(await res.text())
+}
+
+export async function submitSupportTicket(data: { userId: number; subject: string; message: string; type: 'CONTACT' | 'REPORT' }): Promise<void> {
+  const res = await fetch(`${BASE_URL}/notifications/support`, {
+    method: 'POST',
+    headers: await authHeaders(),
+    body: JSON.stringify(data),
+  })
+  if (!res.ok) throw new Error(await res.text())
+}
+
 export async function deleteNotification(notificationId: number): Promise<void> {
   const res = await fetch(`${BASE_URL}/notifications/${notificationId}`, {
     method: 'DELETE',

@@ -13,33 +13,33 @@ const menuSections = [
   {
     title: 'Account',
     items: [
-      { icon: User, label: 'My Profile' },
-      { icon: Settings, label: 'Organization Details' },
-      { icon: Shield, label: 'Change Password' },
-      { icon: Bell, label: 'Notification Preferences', hasToggle: true },
+      { icon: User, label: 'My Profile', screen: 'my-profile' },
+      { icon: Settings, label: 'Organization Details', screen: 'my-profile' },
+      { icon: Shield, label: 'Change Password', screen: 'change-password' },
+      { icon: Bell, label: 'Notification Preferences', screen: 'notifications', hasToggle: true },
     ],
   },
   {
     title: 'Activity',
     items: [
-      { icon: UtensilsCrossed, label: 'Donation History' },
-      { icon: Download, label: 'Impact Report', hasDownload: true },
-      { icon: Package, label: 'Saved Donations' },
+      { icon: UtensilsCrossed, label: 'Donation History', screen: 'donation-history' },
+      { icon: Download, label: 'Impact Report', screen: 'impact-report', hasDownload: true },
+      { icon: Package, label: 'Saved Donations', screen: 'donation-history' },
     ],
   },
   {
     title: 'Support',
     items: [
-      { icon: HelpCircle, label: 'Help & FAQ' },
-      { icon: MessageCircle, label: 'Contact Support' },
-      { icon: AlertCircle, label: 'Report an Issue' },
+      { icon: HelpCircle, label: 'Help & FAQ', screen: 'help-faq' },
+      { icon: MessageCircle, label: 'Contact Support', screen: 'contact-support' },
+      { icon: AlertCircle, label: 'Report an Issue', screen: 'report-issue' },
     ],
   },
   {
     title: 'Legal',
     items: [
-      { icon: Shield, label: 'Privacy Policy' },
-      { icon: FileText, label: 'Terms of Service' },
+      { icon: Shield, label: 'Privacy Policy', screen: 'privacy-policy' },
+      { icon: FileText, label: 'Terms of Service', screen: 'terms-of-service' },
     ],
   },
 ]
@@ -49,9 +49,10 @@ interface Props {
   onLogout: () => void
   activeTab: string
   user: UserProfile | null
+  role?: 'donor' | 'ngo' | 'volunteer'
 }
 
-export function ProfileScreen({ onNavigate, onLogout, activeTab, user }: Props) {
+export function ProfileScreen({ onNavigate, onLogout, activeTab, user, role = 'ngo' }: Props) {
   const initials = user?.fullName
     ? user.fullName.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2)
     : '?'
@@ -62,7 +63,7 @@ export function ProfileScreen({ onNavigate, onLogout, activeTab, user }: Props) 
     : 'User'
   return (
     <View style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 80 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 110 }}>
         {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity style={styles.editBtn}>
@@ -108,6 +109,7 @@ export function ProfileScreen({ onNavigate, onLogout, activeTab, user }: Props) 
                 <TouchableOpacity
                   key={item.label}
                   style={[styles.menuItem, index < section.items.length - 1 && styles.menuItemBorder]}
+                  onPress={() => item.screen && onNavigate(item.screen)}
                 >
                   <item.icon size={20} color={colors.mutedForeground} />
                   <Text style={styles.menuLabel}>{item.label}</Text>
@@ -137,7 +139,7 @@ export function ProfileScreen({ onNavigate, onLogout, activeTab, user }: Props) 
         <Text style={styles.version}>FeedForward v1.0.0</Text>
       </ScrollView>
 
-      <BottomTabBar activeTab={activeTab} onNavigate={onNavigate} />
+      <BottomTabBar activeTab={activeTab} onNavigate={onNavigate} role={role} />
     </View>
   )
 }

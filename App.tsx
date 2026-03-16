@@ -14,6 +14,14 @@ import { MyClaimsScreen } from './src/screens/MyClaimsScreen'
 import { NotificationsScreen } from './src/screens/NotificationsScreen'
 import { ProfileScreen } from './src/screens/ProfileScreen'
 import { ClaimConfirmationScreen } from './src/screens/ClaimConfirmationScreen'
+import { ChangePasswordScreen } from './src/screens/ChangePasswordScreen'
+import { DonationHistoryScreen } from './src/screens/DonationHistoryScreen'
+import { ImpactReportScreen } from './src/screens/ImpactReportScreen'
+import { HelpFAQScreen } from './src/screens/HelpFAQScreen'
+import { ContactSupportScreen } from './src/screens/ContactSupportScreen'
+import { ReportIssueScreen } from './src/screens/ReportIssueScreen'
+import { PrivacyPolicyScreen } from './src/screens/PrivacyPolicyScreen'
+import { TermsOfServiceScreen } from './src/screens/TermsOfServiceScreen'
 import { UserProfile, getToken, clearToken } from './src/services/api'
 
 const USER_KEY = 'current_user'
@@ -21,6 +29,9 @@ const USER_KEY = 'current_user'
 type Screen =
   | 'splash' | 'onboarding' | 'auth' | 'home' | 'donor-home'
   | 'post-donation' | 'map' | 'claims' | 'notifications' | 'profile' | 'claim-confirmation'
+  | 'change-password' | 'donation-history' | 'impact-report'
+  | 'help-faq' | 'contact-support' | 'report-issue'
+  | 'privacy-policy' | 'terms-of-service'
 
 type UserRole = 'donor' | 'ngo' | 'volunteer'
 
@@ -60,10 +71,19 @@ export default function App() {
     switch (tab) {
       case 'home': setScreen(userRole === 'donor' ? 'donor-home' : 'home'); break
       case 'map': setScreen('map'); break
+      case 'post-donation': setScreen('post-donation'); break
       case 'claims':
       case 'mydonations': setScreen('claims'); break
       case 'notifications': setScreen('notifications'); break
       case 'profile': setScreen('profile'); break
+      case 'change-password': setScreen('change-password'); break
+      case 'donation-history': setScreen('donation-history'); break
+      case 'impact-report': setScreen('impact-report'); break
+      case 'help-faq': setScreen('help-faq'); break
+      case 'contact-support': setScreen('contact-support'); break
+      case 'report-issue': setScreen('report-issue'); break
+      case 'privacy-policy': setScreen('privacy-policy'); break
+      case 'terms-of-service': setScreen('terms-of-service'); break
     }
   }, [userRole])
 
@@ -140,19 +160,21 @@ export default function App() {
           onNavigate={handleNavigate}
           onClaimDonation={() => setScreen('claim-confirmation')}
           activeTab={activeTab}
+          role={userRole}
         />
       )}
 
       {screen === 'claims' && (
-        <MyClaimsScreen onNavigate={handleNavigate} activeTab={activeTab} user={currentUser} />
+        <MyClaimsScreen onNavigate={handleNavigate} activeTab={activeTab} user={currentUser} role={userRole} />
       )}
 
       {screen === 'notifications' && (
-        <NotificationsScreen onNavigate={handleNavigate} activeTab={activeTab} user={currentUser} />
+        <NotificationsScreen onNavigate={handleNavigate} activeTab={activeTab} user={currentUser} role={userRole} />
       )}
 
       {screen === 'profile' && (
-        <ProfileScreen onNavigate={handleNavigate} onLogout={handleLogout} activeTab={activeTab} user={currentUser} />
+        <ProfileScreen onNavigate={handleNavigate} onLogout={handleLogout} activeTab={activeTab} user={currentUser} role={userRole} />
+      )}
       )}
 
       {screen === 'claim-confirmation' && (
@@ -162,6 +184,38 @@ export default function App() {
           onContactDonor={() => {}}
           onViewClaims={() => { setScreen('claims'); setActiveTab('claims') }}
         />
+      )}
+
+      {screen === 'change-password' && (
+        <ChangePasswordScreen onBack={() => setScreen('profile')} user={currentUser} />
+      )}
+
+      {screen === 'donation-history' && (
+        <DonationHistoryScreen onBack={() => setScreen('profile')} user={currentUser} />
+      )}
+
+      {screen === 'impact-report' && (
+        <ImpactReportScreen onBack={() => setScreen('profile')} user={currentUser} />
+      )}
+
+      {screen === 'help-faq' && (
+        <HelpFAQScreen onBack={() => setScreen('profile')} />
+      )}
+
+      {screen === 'contact-support' && (
+        <ContactSupportScreen onBack={() => setScreen('profile')} user={currentUser} />
+      )}
+
+      {screen === 'report-issue' && (
+        <ReportIssueScreen onBack={() => setScreen('profile')} user={currentUser} />
+      )}
+
+      {screen === 'privacy-policy' && (
+        <PrivacyPolicyScreen onBack={() => setScreen('profile')} />
+      )}
+
+      {screen === 'terms-of-service' && (
+        <TermsOfServiceScreen onBack={() => setScreen('profile')} />
       )}
     </SafeAreaProvider>
   )

@@ -85,7 +85,7 @@ export function HomeScreen({ onNavigate, onPostDonation, onNotifications, active
       {loading ? (
         <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} />
       ) : (
-        <ScrollView style={styles.content} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 80 }}>
+        <ScrollView style={styles.content} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 110 }}>
           {urgentDonations.length > 0 && (
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>⚠️ Expiring Soon</Text>
@@ -141,7 +141,7 @@ export function HomeScreen({ onNavigate, onPostDonation, onNotifications, active
         </TouchableOpacity>
       )}
 
-      <BottomTabBar activeTab={activeTab} onNavigate={onNavigate} />
+      <BottomTabBar activeTab={activeTab} onNavigate={onNavigate} role={userRole} />
     </View>
   )
 }
@@ -224,7 +224,7 @@ const styles = StyleSheet.create({
   claimBtn: { height: 32, paddingHorizontal: 16, backgroundColor: colors.primary, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   claimText: { fontSize: 13, color: colors.primaryForeground, fontWeight: '500' },
   fab: {
-    position: 'absolute', bottom: 80, right: 20, width: 56, height: 56,
+    position: 'absolute', bottom: 100, right: 20, width: 56, height: 56,
     backgroundColor: colors.accent, borderRadius: 28, alignItems: 'center', justifyContent: 'center',
     shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, elevation: 6,
   },
